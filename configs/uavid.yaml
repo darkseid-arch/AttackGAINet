@@ -1,0 +1,34 @@
+# Configuration for the UAVid dataset (8 classes).
+# Paper: FGSM adversarial examples with eps = 0.04.
+
+seed: 42
+
+data:
+  name: uavid
+  root: data/UAVid
+  num_classes: 8
+  ignore_index: 255
+
+model:
+  reduction: 16
+
+train:
+  epochs: 1000
+  batch_size: 8
+  lr: 0.001
+  momentum: 0.9
+  weight_decay: 0.0001
+
+attack:
+  eps: 0.04            # FGSM l_infty perturbation
+  alpha: 0.00784       # 2/255 StepLL stride for UAT
+  uat_iterations: 7
+  sigma: 0.05
+  pgd_eps: 0.01
+  pgd_steps: 20
+  pgd_step_size: 0.00784
+  cw_steps: 10
+  cw_c: 0.1
+  jsma_steps: 15
+  deepfool_steps: 10
+  uap_steps: 15
