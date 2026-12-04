@@ -40,9 +40,6 @@ GFANet consists of four key components (Section 3 of the paper):
 | **FCA** — Feature Consistency Alignment | Predicts a 2D offset to warp deep features and align them with shallow features, avoiding the noise amplification of bilinear interpolation (Eq. 18–22). |
 | **UAT** — Universal Adversarial Training | Adds Gaussian noise and uses StepLL adversarial examples during training to improve robustness across different attacks (Algorithm 1). |
 
-<div align="center">
-  <img src="https://mdpi-res.com/d_attachment/remotesensing/remotesensing-15-01325/article_deploy/html/images/remotesensing-15-01325-g002.png" width="700" alt="GFANet architecture (Figure 2 of the paper)">
-</div>
 
 ## Repository Structure
 
