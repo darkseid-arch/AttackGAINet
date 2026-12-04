@@ -80,8 +80,8 @@ GFANet/
 ## Installation
 
 ```bash
-git clone https://github.com/<your-username>/GFANet.git
-cd GFANet
+git clone https://github.com/darkseid-arch/AttackGAINet.git
+cd AttackGAINet
 pip install -r requirements.txt
 ```
 
@@ -127,7 +127,7 @@ python train.py --config configs/uavid.yaml
 
 Training with universal adversarial training (as in the paper):
 ```bash
-python train.py --config configs/uavid.yaml --adv_train --eps 0.04
+python train.py --config configs/uavid.yaml --adv-train --eps 0.04
 ```
 
 ### Evaluation
