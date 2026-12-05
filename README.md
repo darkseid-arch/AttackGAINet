@@ -1,28 +1,10 @@
 # GFANet: Global Feature Attention Network
 
-Official-style PyTorch implementation of the paper:
+Official PyTorch implementation of **GFANet** for aerial image semantic segmentation under adversarial attacks.
 
-> **Global Feature Attention Network: Addressing the Threat of Adversarial Attack for Aerial Image Semantic Segmentation**
-> Z. Wang, B. Wang, Y. Liu, J. Guo, *Remote Sensing*, vol. 15, no. 5, p. 1325, 2023.
-> [https://doi.org/10.3390/rs15051325](https://doi.org/10.3390/rs15051325)
+> Zhen Wang, Buhong Wang, Yaohui Liu and Jianxin Guo. **Global Feature Attention Network: Addressing the Threat of Adversarial Attack for Aerial Image Semantic Segmentation**. Remote Sensing, 15(5), 1325, 2023. [Paper](https://doi.org/10.3390/rs15051325).
 
-This repository implements the **GFANet** aerial-image semantic segmentation model that is robust to adversarial example attacks, together with the adversarial attacks and the universal adversarial training strategy used in the paper.
-
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Method](#method)
-- [Repository Structure](#repository-structure)
-- [Installation](#installation)
-- [Dataset Preparation](#dataset-preparation)
-- [Usage](#usage)
-- [Results](#results)
-- [Citation](#citation)
-- [License](#license)
-
----
+[Overview](#overview) | [Method](#method) | [Installation](#installation) | [Data Preparation](#data-preparation) | [Training](#training) | [Evaluation](#evaluation) | [Inference](#inference) | [Repository Structure](#repository-structure) | [Validation](#validation) | [Reported Results](#reported-results) | [Citation](#citation) | [License](#license)
 
 ## Overview
 
@@ -40,11 +22,93 @@ GFANet consists of four key components (Section 3 of the paper):
 | **FCA** — Feature Consistency Alignment | Predicts a 2D offset to warp deep features and align them with shallow features, avoiding the noise amplification of bilinear interpolation (Eq. 18–22). |
 | **UAT** — Universal Adversarial Training | Adds Gaussian noise and uses StepLL adversarial examples during training to improve robustness across different attacks (Algorithm 1). |
 
+## Installation
+
+```bash
+git clone https://github.com/darkseid-arch/AttackGAINet.git
+cd AttackGAINet
+pip install -r requirements.txt
+```
+
+Requirements: Python ≥ 3.8, PyTorch ≥ 1.10, and the packages in `requirements.txt`. A CUDA GPU is recommended for training, but all modules also run on CPU.
+
+## Data Preparation
+
+The three benchmarks used in the paper:
+
+| Dataset | Classes | Split (train/val/test) |
+|---|---|---|
+| UAVid | 8 | 200 / 70 / 150 |
+| Semantic Drone | 18 | 280 / 40 / 80 |
+| AeroScapes | 11 | — |
+
+Organize each dataset as follows (label masks are grayscale images whose pixel values are class indices):
+
+```
+data/UAVid/
+├── imgs/         # RGB images: 0001.png, 0002.png, ...
+├── masks/        # Labels:     0001.png, 0002.png, ...
+├── train.txt     # base names, one per line (0001, 0002, ...)
+├── val.txt
+└── test.txt
+```
+
+Set `data.root` in the corresponding `configs/*.yaml` to your dataset path.
+
+## Training
+
+Standard training:
+```bash
+python train.py --config configs/uavid.yaml
+```
+
+Training with universal adversarial training (as in the paper):
+```bash
+python train.py --config configs/uavid.yaml --adv-train --eps 0.04
+```
+
+## Evaluation
+
+Clean test set:
+```bash
+python test.py --config configs/uavid.yaml --ckpt checkpoints/best.pth --attack clean
+```
+
+A specific attack:
+```bash
+python test.py --config configs/uavid.yaml --ckpt checkpoints/best.pth --attack fgsm
+```
+
+Evaluate all configured attacks:
+```bash
+python test.py --config configs/uavid.yaml --ckpt checkpoints/best.pth --attack all --save-json results.json
+```
+
+## Inference
+
+Use the model and attack APIs directly:
+
+```python
+import torch
+from models import GFANet
+from attacks import build_attack
+from defense import UniversalAdversarialTraining
+
+model = GFANet(num_classes=8).cuda().eval()
+
+# Generate adversarial examples
+attack = build_attack("fgsm", model, eps=0.04, device="cuda")
+adv = attack.generate(images, labels)
+
+# Universal adversarial training
+uat = UniversalAdversarialTraining(model, eps=0.04, device="cuda")
+loss = uat.training_step(images, labels, optimizer)
+```
 
 ## Repository Structure
 
 ```
-GFANet/
+AttackGAINet/
 ├── configs/                  # Dataset-specific YAML configs
 │   ├── uavid.yaml
 │   ├── semantic_drone.yaml
@@ -74,96 +138,15 @@ GFANet/
 └── LICENSE
 ```
 
-## Installation
-
-```bash
-git clone https://github.com/darkseid-arch/AttackGAINet.git
-cd AttackGAINet
-pip install -r requirements.txt
-```
-
-Requirements: Python ≥ 3.8, PyTorch ≥ 1.10, and the packages in `requirements.txt`. A CUDA GPU is recommended for training, but all modules also run on CPU.
-
-## Dataset Preparation
-
-The three benchmarks used in the paper:
-
-| Dataset | Classes | Split (train/val/test) |
-|---|---|---|
-| UAVid | 8 | 200 / 70 / 150 |
-| Semantic Drone | 18 | 280 / 40 / 80 |
-| AeroScapes | 11 | — |
-
-Organize each dataset as follows (label masks are grayscale images whose pixel values are class indices):
-
-```
-data/UAVid/
-├── imgs/         # RGB images: 0001.png, 0002.png, ...
-├── masks/        # Labels:     0001.png, 0002.png, ...
-├── train.txt     # base names, one per line (0001, 0002, ...)
-├── val.txt
-└── test.txt
-```
-
-Set `data.root` in the corresponding `configs/*.yaml` to your dataset path.
-
-## Usage
-
-### Quick demo (no dataset needed)
+## Validation
 
 ```bash
 python examples/demo.py
 ```
 
-### Training
+The demo checks the software pipeline with synthetic inputs; it is separate from dataset benchmarks.
 
-Standard training:
-```bash
-python train.py --config configs/uavid.yaml
-```
-
-Training with universal adversarial training (as in the paper):
-```bash
-python train.py --config configs/uavid.yaml --adv-train --eps 0.04
-```
-
-### Evaluation
-
-Clean test set:
-```bash
-python test.py --config configs/uavid.yaml --ckpt checkpoints/best.pth --attack clean
-```
-
-A specific attack:
-```bash
-python test.py --config configs/uavid.yaml --ckpt checkpoints/best.pth --attack fgsm
-```
-
-All attacks at once (reproduces Table 8):
-```bash
-python test.py --config configs/uavid.yaml --ckpt checkpoints/best.pth --attack all --save-json results.json
-```
-
-### Using the API directly
-
-```python
-import torch
-from models import GFANet
-from attacks import build_attack
-from defense import UniversalAdversarialTraining
-
-model = GFANet(num_classes=8).cuda().eval()
-
-# Generate adversarial examples
-attack = build_attack("fgsm", model, eps=0.04, device="cuda")
-adv = attack.generate(images, labels)
-
-# Universal adversarial training
-uat = UniversalAdversarialTraining(model, eps=0.04, device="cuda")
-loss = uat.training_step(images, labels, optimizer)
-```
-
-## Results
+## Reported Results
 
 GFANet's robustness to adversarial attacks reported in the paper (PA, %):
 
@@ -198,5 +181,3 @@ If you use this code, please cite the original paper:
 ## License
 
 This project is released under the [MIT License](LICENSE).
-
-> **Disclaimer**: This is an independent implementation based on the published paper, intended for research and educational use.
