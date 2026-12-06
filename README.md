@@ -4,11 +4,25 @@ Official PyTorch implementation of **GFANet** for aerial image semantic segmenta
 
 > Zhen Wang, Buhong Wang, Yaohui Liu and Jianxin Guo. **Global Feature Attention Network: Addressing the Threat of Adversarial Attack for Aerial Image Semantic Segmentation**. Remote Sensing, 15(5), 1325, 2023.
 
-[Overview](#overview) | [Method](#method) | [Installation](#installation) | [Data Preparation](#data-preparation) | [Training](#training) | [Evaluation](#evaluation) | [Inference](#inference) | [Repository Structure](#repository-structure) | [Validation](#validation) | [Reported Results](#reported-results) | [Citation](#citation) | [License](#license)
+[Overview](#overview) | [Demo](#interactive-demo) | [Method](#method) | [Installation](#installation) | [Data Preparation](#data-preparation) | [Training](#training) | [Evaluation](#evaluation) | [Inference](#inference) | [Repository Structure](#repository-structure) | [Validation](#validation) | [Reported Results](#reported-results) | [Citation](#citation) | [License](#license)
 
 ## Overview
 
 CNN-based aerial image semantic segmentation models are vulnerable to adversarial examples: imperceptible perturbations that cause severe misclassification. This paper systematically evaluates this threat and proposes **GFANet**, which exploits the inherent robustness of **global features** to suppress adversarial noise. GFANet maintains high clean-image accuracy while resisting multiple strong attacks (FGSM, C&W, PGD, JSMA, DeepFool, UAP).
+
+### Interactive demo
+
+Run a synthetic demonstration without datasets or pretrained weights:
+
+```bash
+python demo.py
+```
+
+Open `outputs/demo/index.html` for interactive controls. See [DEMO.md](DEMO.md) for installation, configuration and output details. A ready-made [offline report](demo.html) can be downloaded and opened locally.
+
+![GFANet synthetic demo preview](demo_preview.png)
+
+This example runs the repository model with synthetic demo settings; it does not report real-data accuracy or robustness.
 
 ## Method
 
