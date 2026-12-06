@@ -2,7 +2,7 @@
 
 Official PyTorch implementation of **GFANet** for aerial image semantic segmentation under adversarial attacks.
 
-> Zhen Wang, Buhong Wang, Yaohui Liu and Jianxin Guo. **Global Feature Attention Network: Addressing the Threat of Adversarial Attack for Aerial Image Semantic Segmentation**. Remote Sensing, 15(5), 1325, 2023. [Paper](https://doi.org/10.3390/rs15051325).
+> Zhen Wang, Buhong Wang, Yaohui Liu and Jianxin Guo. **Global Feature Attention Network: Addressing the Threat of Adversarial Attack for Aerial Image Semantic Segmentation**. Remote Sensing, 15(5), 1325, 2023.
 
 [Overview](#overview) | [Method](#method) | [Installation](#installation) | [Data Preparation](#data-preparation) | [Training](#training) | [Evaluation](#evaluation) | [Inference](#inference) | [Repository Structure](#repository-structure) | [Validation](#validation) | [Reported Results](#reported-results) | [Citation](#citation) | [License](#license)
 
