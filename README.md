@@ -36,6 +36,10 @@ GFANet consists of four key components (Section 3 of the paper):
 | **FCA** — Feature Consistency Alignment | Predicts a 2D offset to warp deep features and align them with shallow features, avoiding the noise amplification of bilinear interpolation (Eq. 18–22). |
 | **UAT** — Universal Adversarial Training | Adds Gaussian noise and uses StepLL adversarial examples during training to improve robustness across different attacks (Algorithm 1). |
 
+## GPU training and validation
+
+See [GPU.md](GPU.md) for CUDA wheel installation, device diagnostics, dataset requirements, smaller-batch starting profiles, training/validation commands and memory troubleshooting. The shared entry points are `python gpu.py doctor`, `python gpu.py train ...` and `python gpu.py validate ...`. This GPU update was statically reviewed; no local model training or GPU execution was performed.
+
 ## Installation
 
 ```bash

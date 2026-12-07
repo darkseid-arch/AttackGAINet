@@ -15,6 +15,7 @@ import os
 import json
 
 import torch
+from gpu_runtime import Precision, floats, require_device
 from torch.utils.data import DataLoader
 
 from models import GFANet
@@ -57,7 +58,8 @@ def evaluate(model, loader, device, num_classes, ignore_index, attack=None):
     for images, labels in loader:
         images, labels = images.to(device), labels.to(device)
         if attack is not None:
-            images = attack.generate(images, labels)
+            with torch.enable_grad():
+                images = attack.generate(images, labels)
         preds = model(images).argmax(dim=1)
         metric.update(preds.cpu().numpy(), labels.cpu().numpy())
 
@@ -67,9 +69,7 @@ def evaluate(model, loader, device, num_classes, ignore_index, attack=None):
 def main():
     args = parse_args()
     cfg = load_config(args.config)
-    device = torch.device(
-        args.device if torch.cuda.is_available() or args.device == "cpu" else "cpu"
-    )
+    device = require_device(args.device)
     set_seed(cfg.get("seed", 42))
 
     data_cfg = cfg["data"]
@@ -79,7 +79,7 @@ def main():
 
     model = load_model(cfg, args.ckpt, device)
     test_dataset = build_dataset(
-        data_cfg["name"], data_root, split="test", ignore_index=ignore_index
+        data_cfg["name"], data_root, split="test", ignore_index=ignore_index, eval_size=data_cfg.get("eval_size",512)
     )
     test_loader = DataLoader(
         test_dataset, batch_size=cfg["train"].get("batch_size", 8),
@@ -130,7 +130,7 @@ def main():
         os.makedirs(os.path.dirname(args.save_json) or ".", exist_ok=True)
         with open(args.save_json, "w", encoding="utf-8") as f:
             json.dump(results, f, indent=2)
-        print(f"结果已保存至 {args.save_json}")
+        print(f"Results saved to {args.save_json}")
 
 
 if __name__ == "__main__":

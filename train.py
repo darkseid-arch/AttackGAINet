@@ -13,6 +13,7 @@ import os
 import time
 
 import torch
+from gpu_runtime import Precision, floats, require_device
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
@@ -42,6 +43,8 @@ def parse_args():
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--num-workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--resume")
+    parser.add_argument("--precision", choices=["fp32", "fp16", "bf16"], default="fp32")
     parser.add_argument("--save-dir", type=str, default="checkpoints")
     return parser.parse_args()
 
@@ -63,9 +66,10 @@ def main():
     ignore_index = data_cfg.get("ignore_index", 255)
     data_root = args.data_root or data_cfg["root"]
 
-    device = torch.device(
-        args.device if torch.cuda.is_available() or args.device == "cpu" else "cpu"
-    )
+    device = require_device(args.device)
+    precision = Precision(device, args.precision)
+    if args.adv_train and args.precision != "fp32":
+        raise ValueError("Adversarial inner-loop training currently requires --precision fp32")
     set_seed(args.seed)
 
     # Build model, datasets and loaders.
@@ -75,10 +79,10 @@ def main():
     ).to(device)
 
     train_dataset = build_dataset(
-        data_cfg["name"], data_root, split="train", ignore_index=ignore_index
+        data_cfg["name"], data_root, split="train", ignore_index=ignore_index, crop_size=data_cfg.get("crop_size",512), eval_size=data_cfg.get("eval_size",512)
     )
     val_dataset = build_dataset(
-        data_cfg["name"], data_root, split="val", ignore_index=ignore_index
+        data_cfg["name"], data_root, split="val", ignore_index=ignore_index, eval_size=data_cfg.get("eval_size",512)
     )
     train_loader = DataLoader(
         train_dataset, batch_size=batch_size, shuffle=True,
@@ -95,8 +99,8 @@ def main():
         momentum=train_cfg.get("momentum", 0.9),
         weight_decay=train_cfg.get("weight_decay", 1e-4),
     )
-    scheduler = torch.optim.lr_scheduler.PolyLR(
-        optimizer, max_iters=epochs * len(train_loader), power=0.9
+    scheduler = torch.optim.lr_scheduler.PolynomialLR(
+        optimizer, total_iters=epochs * len(train_loader), power=0.9
     )
 
     uat = None
@@ -110,9 +114,20 @@ def main():
         )
 
     os.makedirs(args.save_dir, exist_ok=True)
-    best_miou = 0.0
-
-    for epoch in range(epochs):
+    best_miou = -float("inf")
+    start_epoch = 0
+    if args.resume:
+        saved = torch.load(args.resume, map_location="cpu", weights_only=False)
+        if saved.get("config", cfg) != cfg:
+            raise ValueError("Resume requires the same data/model configuration")
+        model.load_state_dict(saved["model_state"])
+        optimizer.load_state_dict(saved["optimizer_state"])
+        if "scheduler" in saved:scheduler.load_state_dict(saved["scheduler"])
+        precision.restore(saved)
+        start_epoch = saved["epoch"]
+        best_miou = saved.get("best_miou", saved.get("miou", best_miou))
+    for epoch in range(start_epoch, epochs):
+        set_seed(args.seed + epoch)
         model.train()
         loss_meter = AverageMeter()
         start = time.time()
@@ -123,14 +138,14 @@ def main():
             if uat is not None:
                 loss = uat.training_step(images, labels, optimizer)
             else:
-                logits = model(images)
-                loss = criterion(logits, labels)
-                optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
+                optimizer.zero_grad(set_to_none=True)
+                with precision.autocast():
+                    logits = model(images)
+                loss = criterion(logits.float(), labels)
+                precision.backward_step(loss, optimizer, model.parameters(), 5.)
 
             scheduler.step()
-            loss_meter.update(loss, images.size(0))
+            loss_meter.update(float(loss.detach()) if torch.is_tensor(loss) else loss, images.size(0))
 
         # Validation.
         miou = evaluate(model, val_loader, device, num_classes, ignore_index)
@@ -143,14 +158,15 @@ def main():
             "epoch": epoch + 1,
             "model_state": model.state_dict(),
             "optimizer_state": optimizer.state_dict(),
-            "miou": miou,
+            "miou": miou, "best_miou": max(miou, best_miou), "config": cfg,
+            "scheduler": scheduler.state_dict(), **precision.state(),
         }
         save_checkpoint(ckpt, os.path.join(args.save_dir, "last.pth"))
         if miou > best_miou:
             best_miou = miou
             save_checkpoint(ckpt, os.path.join(args.save_dir, "best.pth"))
 
-    print(f"训练完成，最佳 mIoU: {best_miou:.2f}%")
+    print(f"Training complete. Best validation mIoU: {best_miou:.2f}%")
 
 
 @torch.no_grad()
