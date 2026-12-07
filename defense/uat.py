@@ -83,6 +83,7 @@ class UniversalAdversarialTraining:
         self.model.train()
         adv = self.craft(images, labels, y_target)
 
+        self.model.train()
         logits = self.model(adv)
         loss = F.cross_entropy(logits, labels, ignore_index=self.ignore_index)
 
