@@ -35,14 +35,14 @@ class AerialSegmentationDataset(Dataset):
 
     def __init__(self, root, split="train", transform=None,
                  image_ext=".png", mask_ext=".png", ignore_index=255,
-                 standardize=True):
+                 standardize=True, crop_size=512, eval_size=None):
         self.root = root
         self.split = split
         self.ignore_index = ignore_index
         self.transform = transform or (
-            get_train_transforms(standardize=standardize)
+            get_train_transforms(crop_size=crop_size, standardize=standardize)
             if split == "train"
-            else get_val_transforms(standardize=standardize)
+            else get_val_transforms(standardize=standardize, size=eval_size)
         )
 
         split_file = os.path.join(root, f"{split}.txt")
@@ -50,12 +50,14 @@ class AerialSegmentationDataset(Dataset):
             with open(split_file, "r", encoding="utf-8") as f:
                 self.names = [line.strip() for line in f if line.strip()]
         else:
-            img_dir = os.path.join(root, "imgs")
-            self.names = [
-                os.path.splitext(f)[0]
-                for f in sorted(os.listdir(img_dir))
-                if f.lower().endswith((image_ext, ".jpg", ".jpeg", ".png"))
-            ]
+            raise FileNotFoundError(f"Missing split list: {split_file}; explicit train/val/test lists are required")
+        if not self.names or len(self.names) != len(set(self.names)):
+            raise ValueError(f"Empty or duplicate image IDs in {split_file}")
+        for other in ("train", "val", "test"):
+            other_path = os.path.join(root, f"{other}.txt")
+            if other != split and os.path.isfile(other_path):
+                with open(other_path, encoding="utf-8") as handle:other_names = {line.strip() for line in handle if line.strip()}
+                if set(self.names) & other_names:raise ValueError(f"Split leakage between {split} and {other}")
 
         self.image_dir = os.path.join(root, "imgs")
         self.mask_dir = os.path.join(root, "masks")

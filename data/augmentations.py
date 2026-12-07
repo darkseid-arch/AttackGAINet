@@ -112,6 +112,16 @@ def get_train_transforms(crop_size=512, standardize=True):
     ])
 
 
-def get_val_transforms(standardize=True):
+class Resize:
+    def __init__(self, size):
+        self.size = (size, size) if isinstance(size, int) else tuple(size)
+    def __call__(self, image, mask):
+        h, w = self.size
+        image = np.array(Image.fromarray(image).resize((w,h),Image.Resampling.BILINEAR))
+        mask = np.array(Image.fromarray(mask.astype(np.int32),mode="I").resize((w,h),Image.Resampling.NEAREST))
+        return image, mask
+
+
+def get_val_transforms(standardize=True, size=None):
     """Minimal transform pipeline for validation/testing (no augmentation)."""
-    return Compose([Normalize(standardize=standardize)])
+    return Compose(([Resize(size)] if size else []) + [Normalize(standardize=standardize)])
